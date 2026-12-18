@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f3a5f">
+<title>Study Hub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#1b2330; --muted:#5b6575; --line:#dde2ea; --accent:#1f5fa8; --green:#1d7a46; --amber:#9a5b00; --red:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1b212a; --ink:#e7ebf1; --muted:#9aa4b2; --line:#2c3440; --accent:#6aa6ec; --green:#5cc48a; --amber:#e0a84a; --red:#f08a80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:24px; margin:4px 0 2px; }
+  .muted { color:var(--muted); } .small { font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0; }
+  .tool { display:flex; gap:12px; align-items:center; }
+  .tool .info { flex:1; min-width:0; }
+  .tool b { font-size:18px; }
+  .st { font-size:14px; }
+  .ok { color:var(--green); } .warn { color:var(--amber); } .bad { color:var(--red); }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:10px 14px; min-height:44px; cursor:pointer; }
+  button.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; min-width:92px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .bar { height:6px; border-radius:3px; background:var(--line); margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); width:0; }
+  label { display:block; margin:10px 0 4px; font-size:14px; }
+  input[type=text], input[type=password] { width:100%; font:inherit; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  details summary { cursor:pointer; color:var(--muted); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Study Hub</h1>
+  <div id="line" class="muted small">Loading...</div>
+  <div id="setup"></div>
+  <div id="tools"></div>
+  <div class="row"><button id="check">Check for updates</button><span id="msg" class="small muted"></span></div>
+  <details class="card small" id="more">
+    <summary>Settings</summary>
+    <label><input type="checkbox" id="auto"> Download updates automatically</label>
+    <label for="repo">Repository with the tools</label>
+    <input type="text" id="repo" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <div class="row"><button id="saveRepo">Save</button><button id="forget">Remove the key from this device</button></div>
+    <p class="muted">The tools and your progress live in your private GitHub repositories. This page holds no course material. Downloaded tools stay on this device, so they open without internet.</p>
+    <p class="muted" id="store"></p>
+  </details>
+</main>
+<script>
+"use strict";
+(() => {
+  const API = localStorage.getItem("studyHub.api") || "https://api.github.com";   // studyHub.api is only set by the local test
+  const CFG_KEY = "studySync.config", HUB_KEY = "studyHub.v1", TOOLS_CACHE = "hub-tools";
+  const SYNC_REPO = "oguzo24/study-progress", TOOLS_REPO = "oguzo24/study-tools";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  const hub = Object.assign({ repo: TOOLS_REPO, auto: true, manifest: null, local: {} }, lsGet(HUB_KEY) || {});
+  const saveHub = () => lsSet(HUB_KEY, hub);
+  const cfg = () => lsGet(CFG_KEY);
+  const busy = {};                 // id -> [received, total]
+  let checking = false, lastError = "";
+  const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+  const when = iso => { try { return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return iso; } };
+  const toolUrl = id => new URL("tool/" + id + ".html", location.href).href;
+
+  async function gh(path, raw) {
+    const c = cfg();
+    const r = await fetch(API + path, { cache: "no-store", headers: { Authorization: "Bearer " + c.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
+    if (r.status === 401) throw new Error("GitHub did not accept the key. Create a new one and enter it below.");
+    if (r.status === 404) throw new Error("The key cannot see " + hub.repo + ". Give the key access to that repository.");
+    if (!r.ok) throw new Error("GitHub answered " + r.status + ".");
+    return r;
+  }
+
+  function render() {
+    const c = cfg(), m = hub.manifest, ids = m ? Object.keys(m.tools) : Object.keys(hub.local);
+    $("line").textContent = !c || !c.token ? "Enter your GitHub key once on this device." : lastError ? "" : m ? "Newest tools from " + when(m.updated) + "." : "";
+    $("setup").innerHTML = c && c.token ? "" : `<div class="card">
+      <b>Set up this device</b>
+      <p class="small muted">Use the same key as in the tools' Progress &amp; Data tab. It needs access to <code>${esc(SYNC_REPO.split("/")[1])}</code> and <code>${esc(hub.repo.split("/")[1])}</code>.</p>
+      <label for="key">GitHub access key</label><input type="password" id="key" autocomplete="off" spellcheck="false">
+      <label for="dev">Name of this device</label><input type="text" id="dev" placeholder="Tablet" autocomplete="off">
+      <div class="row"><button class="main" id="connect">Connect</button><span id="cmsg" class="small bad"></span></div></div>`;
+    if ($("connect")) $("connect").onclick = connect;
+    $("tools").innerHTML = ids.length ? ids.map(id => {
+      const t = (m && m.tools[id]) || {}, l = hub.local[id], b = busy[id];
+      const name = t.name || (l && l.name) || id.toUpperCase();
+      let st;
+      if (b) st = `<span class="warn">Downloading ${mb(b[0])}${b[1] ? " of " + mb(b[1]) : ""}</span><div class="bar"><i style="width:${b[1] ? Math.min(100, b[0] / b[1] * 100) : 5}%"></i></div>`;
+      else if (!l) st = `<span class="bad">Not on this device yet</span>`;
+      else if (t.sha256 && t.sha256 !== l.sha256) st = `<span class="warn">Update ready to download</span> <span class="muted">(this device: ${when(l.built)})</span>`;
+      else st = `<span class="ok">Up to date</span> <span class="muted">· ${when(l.built)} · ${mb(l.size)}</span>`;
+      const upd = t.sha256 && (!l || t.sha256 !== l.sha256) && !b;
+      return `<div class="card tool"><div class="info"><b>${esc(name)}</b><div class="st">${st}</div></div>
+        ${upd ? `<button data-get="${esc(id)}">${l ? "Update" : "Download"}</button>` : ""}
+        <button class="main" data-open="${esc(id)}" ${l ? "" : "disabled"}>Open</button></div>`;
+    }).join("") : (c && c.token ? `<div class="card muted">No tools listed yet. Press Check for updates.</div>` : "");
+    $("tools").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { location.href = "tool/" + b.dataset.open + ".html"; });
+    $("tools").querySelectorAll("[data-get]").forEach(b => b.onclick = () => download(b.dataset.get).then(render));
+    $("auto").checked = hub.auto; $("repo").value = hub.repo;
+    $("msg").textContent = lastError || (checking ? "Checking..." : navigator.onLine ? "" : "Offline: the saved tools still open.");
+    $("msg").className = "small " + (lastError ? "bad" : "muted");
+  }
+
+  async function connect() {
+    const key = $("key").value.trim(), dev = ($("dev").value.trim() || "Device").slice(0, 30);
+    if (!key) { $("cmsg").textContent = "Enter the key."; return; }
+    const old = cfg() || {};
+    lsSet(CFG_KEY, { repo: old.repo || SYNC_REPO, token: key, device: dev });
+    lastError = ""; render(); await check();
+  }
+
+  async function check() {
+    const c = cfg(); if (!c || !c.token || checking) return;
+    checking = true; lastError = ""; render();
+    try {
+      const m = await (await gh(`/repos/${hub.repo}/contents/manifest.json`, true)).json();
+      if (!m || !m.tools) throw new Error("The tools repository has no list of tools yet.");
+      hub.manifest = m; saveHub();
+      checking = false; render();
+      if (hub.auto) for (const id of Object.keys(m.tools)) { const l = hub.local[id]; if (!l || l.sha256 !== m.tools[id].sha256) await download(id); }
+    } catch (e) { lastError = navigator.onLine ? e.message : ""; }
+    checking = false; render();
+  }
+
+  async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+  async function download(id) {
+    const t = hub.manifest && hub.manifest.tools[id]; if (!t || busy[id]) return;
+    busy[id] = [0, t.size || 0]; render();
+    try {
+      let r;
+      try { r = await gh(`/repos/${hub.repo}/contents/${encodeURIComponent(t.file)}`, true); }
+      catch (e) { if (!t.blob) throw e; r = await gh(`/repos/${hub.repo}/git/blobs/${t.blob}`, true); }
+      const parts = [], rd = r.body.getReader(); let n = 0, tick = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; busy[id][0] = n; if (Date.now() - tick > 250) { tick = Date.now(); render(); } }
+      const blob = new Blob(parts, { type: "text/html" }), buf = await blob.arrayBuffer();
+      if (t.sha256 && await sha256(buf) !== t.sha256) throw new Error(t.name + ": the download was damaged. Try again.");
+      const cache = await caches.open(TOOLS_CACHE);
+      await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+      hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size }; saveHub();
+    } catch (e) { lastError = e.message; }
+    delete busy[id]; render();
+  }
+
+  $("check").onclick = check;
+  $("auto").onchange = () => { hub.auto = $("auto").checked; saveHub(); };
+  $("saveRepo").onclick = () => { const v = $("repo").value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/, ""); if (/^[\w.-]+\/[\w.-]+$/.test(v)) { hub.repo = v; hub.manifest = null; saveHub(); check(); } };
+  $("forget").onclick = () => { if (!confirm("Remove the GitHub key from this device? Downloaded tools and your progress stay.")) return; const c = cfg(); if (c) { delete c.token; lsSet(CFG_KEY, null); } render(); };
+  window.addEventListener("online", check);
+  window.addEventListener("offline", render);
+
+  (async () => {
+    if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; } catch (e) { lastError = "This browser cannot keep the tools offline."; } }
+    if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { } }
+    if (navigator.storage && navigator.storage.estimate) { try { const s = await navigator.storage.estimate(); $("store").textContent = "Space used on this device: " + mb(s.usage || 0) + "."; } catch (e) { } }
+    render();
+    if (navigator.onLine) check();
+  })();
+  window.STUDY_HUB = { check, download, hub, render };
+})();
+</script>
+</body>
+</html>
