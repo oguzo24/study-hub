@@ -96,7 +96,7 @@
       let st;
       if (b) st = `<span class="warn">Downloading ${mb(b[0])}${b[1] ? " of " + mb(b[1]) : ""}</span><div class="bar"><i style="width:${b[1] ? Math.min(100, b[0] / b[1] * 100) : 5}%"></i></div>`;
       else if (!l) st = `<span class="bad">Not on this device yet</span>`;
-      else if (t.sha256 && t.sha256 !== l.sha256) st = `<span class="warn">Update ready to download</span> <span class="muted">(this device: ${when(l.built)})</span>`;
+      else if (t.sha256 && t.sha256 !== l.sha256) st = `<span class="warn">New version from ${when(t.built)}</span> <span class="muted">(this device: ${l.built ? when(l.built) : "older copy"})</span>`;
       else st = `<span class="ok">Up to date</span> <span class="muted">· ${when(l.built)} · ${mb(l.size)}</span>`;
       const upd = t.sha256 && (!l || t.sha256 !== l.sha256) && !b;
       return `<div class="card tool"><div class="info"><b>${esc(name)}</b><div class="st">${st}</div></div>
@@ -125,10 +125,30 @@
       const m = await (await gh(`/repos/${hub.repo}/contents/manifest.json`, true)).json();
       if (!m || !m.tools) throw new Error("The tools repository has no list of tools yet.");
       hub.manifest = m; saveHub();
+      await reconcile(m);
       checking = false; render();
       if (hub.auto) for (const id of Object.keys(m.tools)) { const l = hub.local[id]; if (!l || l.sha256 !== m.tools[id].sha256) await download(id); }
     } catch (e) { lastError = navigator.onLine ? e.message : ""; }
     checking = false; render();
+  }
+
+  // The saved copy is the truth: if the page's own list was lost (or is stale), read the fingerprint of the saved copy
+  // instead of downloading again; if the saved copy is gone, forget it so it is offered again.
+  async function cachedSha(id) {
+    try {
+      const r = await (await caches.open(TOOLS_CACHE)).match(toolUrl(id)); if (!r) return null;
+      return r.headers.get("X-Sha256") || await sha256(await r.arrayBuffer());
+    } catch (e) { return null; }
+  }
+  async function reconcile(m) {
+    let changed = false;
+    for (const id of Object.keys(m ? m.tools : hub.local)) {
+      const t = m ? m.tools[id] : null, l = hub.local[id], cs = await cachedSha(id);
+      if (!cs) { if (l) { delete hub.local[id]; changed = true; } continue; }
+      if (t && t.sha256 === cs && (!l || l.sha256 !== cs)) { hub.local[id] = { name: t.name, sha256: cs, built: t.built, size: t.size }; changed = true; }
+      else if (!l) { hub.local[id] = { name: (t && t.name) || id.toUpperCase(), sha256: cs, built: "", size: 0 }; changed = true; }
+    }
+    if (changed) saveHub();
   }
 
   async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -145,7 +165,7 @@
       const blob = new Blob(parts, { type: "text/html" }), buf = await blob.arrayBuffer();
       if (t.sha256 && await sha256(buf) !== t.sha256) throw new Error(t.name + ": the download was damaged. Try again.");
       const cache = await caches.open(TOOLS_CACHE);
-      await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+      await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Sha256": t.sha256 || "" } }));
       hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size }; saveHub();
     } catch (e) { lastError = e.message; }
     delete busy[id]; render();
@@ -162,6 +182,7 @@
     if ("serviceWorker" in navigator) { try { await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; } catch (e) { lastError = "This browser cannot keep the tools offline."; } }
     if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) { } }
     if (navigator.storage && navigator.storage.estimate) { try { const s = await navigator.storage.estimate(); $("store").textContent = "Space used on this device: " + mb(s.usage || 0) + "."; } catch (e) { } }
+    await reconcile(hub.manifest);
     render();
     if (navigator.onLine) check();
   })();
