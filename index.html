@@ -76,9 +76,12 @@
     <p class="muted" id="store"></p>
   </details>
 </main>
+<script src="dl.js"></script>
 <script>
 "use strict";
 (() => {
+  // the installed Hub app has scope index.html, so the tool apps (app/<id>/) open in their own windows
+  if (/\/$/.test(location.pathname)) try { history.replaceState(null, "", "index.html" + location.search + location.hash); } catch (e) { }
   const API = localStorage.getItem("studyHub.api") || "https://api.github.com";   // studyHub.api is only set by the local test
   const CFG_KEY = "studySync.config", HUB_KEY = "studyHub.v1", TOOLS_CACHE = "hub-tools";
   const SYNC_REPO = "oguzo24/study-progress", TOOLS_REPO = "oguzo24/study-tools";
@@ -95,13 +98,17 @@
   const when = iso => { try { return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return iso; } };
   const toolUrl = id => new URL("tool/" + id + ".html", location.href).href;
 
-  async function gh(path, raw) {
-    const c = cfg();
-    const r = await fetch(API + path, { cache: "no-store", headers: { Authorization: "Bearer " + c.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
-    if (r.status === 401) throw new Error("GitHub did not accept the key. Create a new one and enter it below.");
-    if (r.status === 404) throw new Error("The key cannot see " + hub.repo + ". Give the key access to that repository.");
-    if (!r.ok) throw new Error("GitHub answered " + r.status + ".");
-    return r;
+  const gh = (path, raw) => HubDL.gh(path, raw, hub.repo);
+  // Continue: leave the Hub and open the tool in its own app (app/<id>/). On Android an intent link lets the system start
+  // the installed tool app; without one Chrome uses the fallback address in a tab.
+  function appLink(id, android) {
+    const u = new URL("app/" + id + "/?go=continue", location.href);
+    return android ? "intent://" + u.host + u.pathname + u.search + "#Intent;scheme=https;S.browser_fallback_url=" + encodeURIComponent(u.href) + ";end" : u.href;
+  }
+  function openTool(id) {
+    const android = /Android/i.test(navigator.userAgent), href = appLink(id, android);
+    if (!android && matchMedia("(display-mode: standalone)").matches) { if (window.open(href, "_blank")) return; }
+    location.href = href;
   }
 
   // ---------- study data from the progress repository (plan/plan.json, written by every tool on every device) ----------
@@ -145,11 +152,7 @@
     if (n < 0) return [w + " was on " + d.getDate() + " " + MO[d.getMonth()], false];
     return [(n === 0 ? w + " today" : n === 1 ? w + " tomorrow" : w + " in " + n + " days") + " · " + d.getDate() + " " + MO[d.getMonth()], n <= 21];
   }
-  function updateSize(t, l) {
-    if (!t.chunks || !l || !l.chunks) return t.size || 0;
-    const have = new Set(l.chunks.map(c => c[0])); return t.chunks.reduce((a, [h, n]) => a + (have.has(h) ? 0 : n), 0);
-  }
-
+  const updateSize = HubDL.updateSize;
   function render() {
     const c = cfg(), m = hub.manifest, S = study(), now = dayKey(new Date());
     const ids = (m ? Object.keys(m.tools) : Object.keys(hub.local)).sort((a, b) => {
@@ -187,7 +190,7 @@
         <div class="row">${upd ? `<button data-get="${esc(id)}">${l ? "Update · " + mb(updateSize(t, l)) : "Download · " + mb(t.size || 0)}</button>` : ""}
         <button class="main" data-open="${esc(id)}" ${l ? "" : "disabled"}>Continue ▸</button></div></div>`;
     }).join("") : (c && c.token ? `<div class="card muted">No tools listed yet. Press Check for updates.</div>` : "");
-    $("tools").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { location.href = "tool/" + b.dataset.open + ".html#continue"; });
+    $("tools").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { openTool(b.dataset.open); });
     $("tools").querySelectorAll("[data-get]").forEach(b => b.onclick = () => download(b.dataset.get).then(render));
     renderJournal(S, now, m);
     $("auto").checked = hub.auto; $("repo").value = hub.repo;
@@ -264,45 +267,14 @@
     if (changed) saveHub();
   }
 
-  async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
-
-  // true when the new version was put together from pieces; false (or an error) means: download the whole file instead
-  async function downloadChunks(id, t) {
-    const cache = await caches.open(TOOLS_CACHE), have = new Map(), l = hub.local[id];
-    if (l && l.chunks) { const r = await cache.match(toolUrl(id)); if (r) { const old = await r.arrayBuffer(); let o = 0; for (const [h, n] of l.chunks) { if (o + n <= old.byteLength && !have.has(h)) have.set(h, old.slice(o, o + n)); o += n; } } }
-    const need = t.chunks.filter(([h]) => !have.has(h));
-    busy[id] = [0, need.reduce((a, [, n]) => a + n, 0)]; render();
-    const got = new Map(); let n = 0, tick = 0;
-    for (const [h] of need) {
-      if (got.has(h)) continue;
-      const r = await gh(`/repos/${hub.repo}/contents/chunks/${h}.bin`, true), parts = [], rd = r.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; busy[id][0] = n; if (Date.now() - tick > 250) { tick = Date.now(); render(); } }
-      got.set(h, await new Blob(parts).arrayBuffer());
-    }
-    const blob = new Blob(t.chunks.map(([h]) => have.get(h) || got.get(h)), { type: "text/html" });
-    if (t.sha256 && await sha256(await blob.arrayBuffer()) !== t.sha256) return false;
-    await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Sha256": t.sha256 || "" } }));
-    hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size, chunks: t.chunks }; saveHub();
-    return true;
-  }
+  const sha256 = HubDL.sha256;
 
   async function download(id) {
     const t = hub.manifest && hub.manifest.tools[id]; if (!t || busy[id]) return;
     busy[id] = [0, t.size || 0]; render();
-    try {
-      // pieces first: reuse every piece the saved copy already has and download only the missing ones
-      if (t.chunks && t.chunks.length) { try { if (await downloadChunks(id, t)) { delete busy[id]; render(); return; } } catch (e) { } busy[id] = [0, t.size || 0]; }
-      let r;
-      try { r = await gh(`/repos/${hub.repo}/contents/${encodeURIComponent(t.file)}`, true); }
-      catch (e) { if (!t.blob) throw e; r = await gh(`/repos/${hub.repo}/git/blobs/${t.blob}`, true); }
-      const parts = [], rd = r.body.getReader(); let n = 0, tick = 0;
-      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; busy[id][0] = n; if (Date.now() - tick > 250) { tick = Date.now(); render(); } }
-      const blob = new Blob(parts, { type: "text/html" }), buf = await blob.arrayBuffer();
-      if (t.sha256 && await sha256(buf) !== t.sha256) throw new Error(t.name + ": the download was damaged. Try again.");
-      const cache = await caches.open(TOOLS_CACHE);
-      await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Sha256": t.sha256 || "" } }));
-      hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size, chunks: t.chunks || null }; saveHub();
-    } catch (e) { lastError = e.message; }
+    let tick = 0;
+    try { hub.local[id] = await HubDL.fetchTool(id, t, hub.local[id], (n, all) => { busy[id] = [n, all]; if (Date.now() - tick > 250) { tick = Date.now(); render(); } }, hub.repo); saveHub(); }
+    catch (e) { lastError = e.message; }
     delete busy[id]; render();
   }
 
@@ -321,7 +293,7 @@
     render();
     if (navigator.onLine) check();
   })();
-  window.STUDY_HUB = { check, download, hub, render };
+  window.STUDY_HUB = { check, download, hub, render, appLink };
 })();
 </script>
 </body>

@@ -1,8 +1,9 @@
 {
+  "id": "./",
   "name": "Study Hub",
   "short_name": "Study Hub",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "./index.html",
+  "scope": "./index.html",
   "display": "standalone",
   "background_color": "#f4f6f9",
   "theme_color": "#1f3a5f",
