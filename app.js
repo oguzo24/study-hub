@@ -35,6 +35,8 @@
   }
 
   // ----- inside the tool: update bar -----
+  // the tool page itself must name its app, or Chrome says "this app can't be installed" (the launcher hands over at once)
+  if (!document.querySelector('link[rel="manifest"]')) document.head.appendChild(Object.assign(document.createElement("link"), { rel: "manifest", href: "manifest.webmanifest" }));
   async function checkUpdate() {
     if (!navigator.onLine || !D.cfg() || !D.cfg().token) return;
     const h = D.hubState(); let m;
