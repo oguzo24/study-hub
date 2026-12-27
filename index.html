@@ -105,8 +105,8 @@
   }
 
   // ---------- study data from the progress repository (plan/plan.json, written by every tool on every device) ----------
-  const COLORS = { qm: "#5b9cf5", gp: "#3fbfa6", hfe: "#a78bfa", mach: "#f0a54a", sem: "#e879a6" };
-  const EXAMS = { qm: "2027-02-26", gp: "2027-03-09", hfe: "2027-03-17", mach: "2027-02-17", sem: "2027-01-22" };   // defaults of study_plan.js; the plan's own setting wins
+  const COLORS = { qm: "#5b9cf5", gp: "#3fbfa6", hfe: "#a78bfa", hfe2: "#a3c94a", mach: "#f0a54a", sem: "#e879a6" };
+  const EXAMS = { qm: "2027-02-26", gp: "2027-03-09", hfe: "2027-03-17", hfe2: "2027-03-17", mach: "2027-02-17", sem: "2027-01-22" };   // defaults of study_plan.js; the plan's own setting wins
   const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const dateOf = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
