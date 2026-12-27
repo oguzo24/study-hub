@@ -145,7 +145,8 @@
     for (const id of Object.keys(m ? m.tools : hub.local)) {
       const t = m ? m.tools[id] : null, l = hub.local[id], cs = await cachedSha(id);
       if (!cs) { if (l) { delete hub.local[id]; changed = true; } continue; }
-      if (t && t.sha256 === cs && (!l || l.sha256 !== cs)) { hub.local[id] = { name: t.name, sha256: cs, built: t.built, size: t.size }; changed = true; }
+      if (t && l && t.sha256 === cs && l.sha256 === cs && !l.chunks && t.chunks) { l.chunks = t.chunks; changed = true; }
+      if (t && t.sha256 === cs && (!l || l.sha256 !== cs)) { hub.local[id] = { name: t.name, sha256: cs, built: t.built, size: t.size, chunks: t.chunks || null }; changed = true; }
       else if (!l) { hub.local[id] = { name: (t && t.name) || id.toUpperCase(), sha256: cs, built: "", size: 0 }; changed = true; }
     }
     if (changed) saveHub();
@@ -153,10 +154,32 @@
 
   async function sha256(buf) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
+  // true when the new version was put together from pieces; false (or an error) means: download the whole file instead
+  async function downloadChunks(id, t) {
+    const cache = await caches.open(TOOLS_CACHE), have = new Map(), l = hub.local[id];
+    if (l && l.chunks) { const r = await cache.match(toolUrl(id)); if (r) { const old = await r.arrayBuffer(); let o = 0; for (const [h, n] of l.chunks) { if (o + n <= old.byteLength && !have.has(h)) have.set(h, old.slice(o, o + n)); o += n; } } }
+    const need = t.chunks.filter(([h]) => !have.has(h));
+    busy[id] = [0, need.reduce((a, [, n]) => a + n, 0)]; render();
+    const got = new Map(); let n = 0, tick = 0;
+    for (const [h] of need) {
+      if (got.has(h)) continue;
+      const r = await gh(`/repos/${hub.repo}/contents/chunks/${h}.bin`, true), parts = [], rd = r.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; busy[id][0] = n; if (Date.now() - tick > 250) { tick = Date.now(); render(); } }
+      got.set(h, await new Blob(parts).arrayBuffer());
+    }
+    const blob = new Blob(t.chunks.map(([h]) => have.get(h) || got.get(h)), { type: "text/html" });
+    if (t.sha256 && await sha256(await blob.arrayBuffer()) !== t.sha256) return false;
+    await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Sha256": t.sha256 || "" } }));
+    hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size, chunks: t.chunks }; saveHub();
+    return true;
+  }
+
   async function download(id) {
     const t = hub.manifest && hub.manifest.tools[id]; if (!t || busy[id]) return;
     busy[id] = [0, t.size || 0]; render();
     try {
+      // pieces first: reuse every piece the saved copy already has and download only the missing ones
+      if (t.chunks && t.chunks.length) { try { if (await downloadChunks(id, t)) { delete busy[id]; render(); return; } } catch (e) { } busy[id] = [0, t.size || 0]; }
       let r;
       try { r = await gh(`/repos/${hub.repo}/contents/${encodeURIComponent(t.file)}`, true); }
       catch (e) { if (!t.blob) throw e; r = await gh(`/repos/${hub.repo}/git/blobs/${t.blob}`, true); }
@@ -166,7 +189,7 @@
       if (t.sha256 && await sha256(buf) !== t.sha256) throw new Error(t.name + ": the download was damaged. Try again.");
       const cache = await caches.open(TOOLS_CACHE);
       await cache.put(toolUrl(id), new Response(blob, { headers: { "Content-Type": "text/html; charset=utf-8", "X-Sha256": t.sha256 || "" } }));
-      hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size }; saveHub();
+      hub.local[id] = { name: t.name, sha256: t.sha256, built: t.built, size: blob.size, chunks: t.chunks || null }; saveHub();
     } catch (e) { lastError = e.message; }
     delete busy[id]; render();
   }
