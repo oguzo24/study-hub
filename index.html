@@ -4,35 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#0f1318">
 <title>Study Hub</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --bg:#f4f6f9; --card:#fff; --ink:#1b2330; --muted:#5b6575; --line:#dde2ea; --accent:#1f5fa8; --green:#1d7a46; --amber:#9a5b00; --red:#b3261e; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1b212a; --ink:#e7ebf1; --muted:#9aa4b2; --line:#2c3440; --accent:#6aa6ec; --green:#5cc48a; --amber:#e0a84a; --red:#f08a80; } }
+  :root { color-scheme: dark; --bg:#0f1318; --card:#181e26; --card2:#1f2731; --ink:#e8ecf2; --muted:#94a0b0; --line:#2a3340; --accent:#6aa6ec; --green:#5cc48a; --amber:#e0a84a; --red:#f07a6e; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
-  h1 { font-size:24px; margin:4px 0 2px; }
-  .muted { color:var(--muted); } .small { font-size:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0; }
-  .tool { display:flex; gap:12px; align-items:center; }
-  .tool .info { flex:1; min-width:0; }
-  .tool b { font-size:18px; }
-  .st { font-size:14px; }
+  main { max-width:760px; margin:0 auto; padding:22px 16px 48px; }
+  h1 { font-size:26px; margin:2px 0 2px; letter-spacing:-.01em; }
+  .muted { color:var(--muted); } .small { font-size:14px; } .tiny { font-size:12.5px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:12px 0; }
   .ok { color:var(--green); } .warn { color:var(--amber); } .bad { color:var(--red); }
-  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:10px 14px; min-height:44px; cursor:pointer; }
-  button.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; min-width:92px; }
-  button:disabled { opacity:.5; cursor:default; }
-  .bar { height:6px; border-radius:3px; background:var(--line); margin-top:6px; overflow:hidden; }
-  .bar i { display:block; height:100%; background:var(--accent); width:0; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--ink); padding:9px 14px; min-height:44px; cursor:pointer; }
+  button.main { background:var(--c, var(--accent)); border-color:transparent; color:#0b0f14; font-weight:650; min-width:112px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--c, var(--accent)); width:0; }
   label { display:block; margin:10px 0 4px; font-size:14px; }
   input[type=text], input[type=password] { width:100%; font:inherit; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
-  details summary { cursor:pointer; color:var(--muted); }
+  details > summary { cursor:pointer; color:var(--muted); }
   a { color:var(--accent); }
+  /* top summary */
+  .sum { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; }
+  .sum div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .sum b { display:block; font-size:20px; } .sum span { font-size:12.5px; color:var(--muted); }
+  /* tool cards */
+  .tool { border-left:4px solid var(--c, var(--accent)); }
+  .tool .head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .tool .head b { font-size:18px; }
+  .tool .exam { font-size:13.5px; color:var(--muted); white-space:nowrap; }
+  .tool .exam.soon { color:var(--amber); }
+  .tool .bar { margin:10px 0 6px; height:8px; border-radius:4px; }
+  .tool .meta { font-size:14px; } .tool .meta + .meta { margin-top:2px; }
+  .tool .row { justify-content:flex-end; margin-top:8px; }
+  .tool .st { font-size:13.5px; margin-top:6px; }
+  /* journal */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 8px; }
+  .cal-head button { min-height:36px; padding:4px 12px; }
+  .cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+  .cal .wd { font-size:12px; color:var(--muted); text-align:center; }
+  .cal .d { min-height:54px; border-radius:8px; background:var(--card2); border:1px solid transparent; padding:4px 5px; font-size:12px; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; color:var(--ink); text-align:left; min-width:0; }
+  .cal .d.out { visibility:hidden; } .cal .d.fut { opacity:.4; cursor:default; }
+  .cal .d.today { border-color:var(--accent); } .cal .d.sel { outline:2px solid var(--ink); }
+  .cal .d .n { color:var(--muted); } .cal .d .x { color:var(--red); font-size:16px; font-weight:700; text-align:center; }
+  .cal .d .m { font-weight:650; font-size:12px; white-space:nowrap; overflow:hidden; }
+  .cal .d .dots { display:flex; gap:2px; flex-wrap:wrap; } .cal .d .dots i { width:6px; height:6px; border-radius:3px; display:block; }
+  .day { margin-top:10px; font-size:14px; } .day table { width:100%; border-collapse:collapse; } .day td { padding:5px 6px 5px 0; border-top:1px solid var(--line); }
+  .day td.num { text-align:right; white-space:nowrap; } .dot { display:inline-block; width:9px; height:9px; border-radius:5px; margin-right:6px; }
 </style>
 </head>
 <body>
@@ -40,7 +62,9 @@
   <h1>Study Hub</h1>
   <div id="line" class="muted small">Loading...</div>
   <div id="setup"></div>
+  <div id="summary"></div>
   <div id="tools"></div>
+  <details class="card" id="journal"><summary><b style="color:var(--ink)">Study journal</b> <span class="muted small">every day you studied, from all your devices</span></summary><div id="cal"></div></details>
   <div class="row"><button id="check">Check for updates</button><span id="msg" class="small muted"></span></div>
   <details class="card small" id="more">
     <summary>Settings</summary>
@@ -48,7 +72,7 @@
     <label for="repo">Repository with the tools</label>
     <input type="text" id="repo" autocomplete="off" autocapitalize="none" spellcheck="false">
     <div class="row"><button id="saveRepo">Save</button><button id="forget">Remove the key from this device</button></div>
-    <p class="muted">The tools and your progress live in your private GitHub repositories. This page holds no course material. Downloaded tools stay on this device, so they open without internet.</p>
+    <p class="muted">The tools and your progress live in your private GitHub repositories. This page holds no course material. Downloaded tools stay on this device, so they open without internet. The numbers on the cards and in the journal come from your progress repository, so they include all your devices, as of each device's last sync.</p>
     <p class="muted" id="store"></p>
   </details>
 </main>
@@ -80,9 +104,59 @@
     return r;
   }
 
+  // ---------- study data from the progress repository (plan/plan.json, written by every tool on every device) ----------
+  const COLORS = { qm: "#5b9cf5", gp: "#3fbfa6", hfe: "#a78bfa", mach: "#f0a54a", sem: "#e879a6" };
+  const EXAMS = { qm: "2027-02-26", gp: "2027-03-09", hfe: "2027-03-17", mach: "2027-02-17", sem: "2027-01-22" };   // defaults of study_plan.js; the plan's own setting wins
+  const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const dateOf = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const hm = min => { const m = Math.round(min); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") : ""); };
+  const ago = ts => { const s = (Date.now() - ts) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+  let calMonth = null, calSel = null;
+  async function loadPlan() {
+    const c = cfg(); if (!c || !c.token) return;
+    try {
+      const j = await (await gh(`/repos/${c.repo || SYNC_REPO}/contents/plan/plan.json`, true)).json();
+      const items = {}; Object.keys((j && j.items) || {}).forEach(k => { if (/^(t|p|s|c)\|/.test(k)) items[k] = j.items[k]; });
+      hub.plan = { at: Date.now(), items }; saveHub();
+    } catch (e) { }   // no data yet, or offline: keep the last copy
+  }
+  function study() {
+    const it = (hub.plan && hub.plan.items) || {}, min = {}, pct = {}, tools = {};
+    const T = id => tools[id] || (tools[id] = { id, last: "", pct: null, pts: null, ready: null, sec: "", at: 0, exam: EXAMS[id] || "" });
+    Object.keys(it).forEach(k => {
+      const [kind, id, a] = k.split("|"), v = it[k] && it[k][1], ts = it[k] && it[k][0]; if (v == null) return;
+      if (kind === "t" && Array.isArray(v)) { const m = ((v[0] || 0) + (v[1] || 0)) / 60; (min[a] = min[a] || {})[id] = (min[a][id] || 0) + m; if (m > 0.5 && a > T(id).last) T(id).last = a; }
+      else if (kind === "p" && v.ch) {
+        let tot = 0, done = 0; Object.keys(v.ch).forEach(n => { tot += v.ch[n][0] || 0; done += v.ch[n][1] || 0; });
+        const t = T(id); if (t.pct == null && tot) t.pct = Math.round(done / tot * 1000) / 10;
+        if (tot) Object.keys(v.days || {}).forEach(d => { (pct[d] = pct[d] || {})[id] = (v.days[d] || 0) / tot * 100; });
+      }
+      else if (kind === "s") { const t = T(id); if (v.pct != null) t.pct = v.pct; t.pts = v.pts; t.ready = v.ready; t.sec = v.sec ? v.sec[1] : ""; t.at = ts; }
+      else if (kind === "c" && v.date) T(id).exam = v.date;
+    });
+    return { min, pct, tools };
+  }
+  const WHAT = { mach: "Presentation", sem: "Presentation" };   // the others are written exams
+  function examLine(k, id) {
+    if (!k) return ["", false];
+    const w = WHAT[id] || "Exam";
+    const n = Math.round((dateOf(k) - dateOf(dayKey(new Date()))) / 86400000), d = dateOf(k);
+    if (n < 0) return [w + " was on " + d.getDate() + " " + MO[d.getMonth()], false];
+    return [(n === 0 ? w + " today" : n === 1 ? w + " tomorrow" : w + " in " + n + " days") + " · " + d.getDate() + " " + MO[d.getMonth()], n <= 21];
+  }
+  function updateSize(t, l) {
+    if (!t.chunks || !l || !l.chunks) return t.size || 0;
+    const have = new Set(l.chunks.map(c => c[0])); return t.chunks.reduce((a, [h, n]) => a + (have.has(h) ? 0 : n), 0);
+  }
+
   function render() {
-    const c = cfg(), m = hub.manifest, ids = m ? Object.keys(m.tools) : Object.keys(hub.local);
-    $("line").textContent = !c || !c.token ? "Enter your GitHub key once on this device." : lastError ? "" : m ? "Newest tools from " + when(m.updated) + "." : "";
+    const c = cfg(), m = hub.manifest, S = study(), now = dayKey(new Date());
+    const ids = (m ? Object.keys(m.tools) : Object.keys(hub.local)).sort((a, b) => {
+      const ea = (S.tools[a] && S.tools[a].exam) || EXAMS[a] || "9999", eb = (S.tools[b] && S.tools[b].exam) || EXAMS[b] || "9999";
+      const pa = ea < now ? "1" + ea : "0" + ea, pb = eb < now ? "1" + eb : "0" + eb; return pa < pb ? -1 : pa > pb ? 1 : 0;
+    });
+    $("line").textContent = !c || !c.token ? "Enter your GitHub key once on this device." : lastError ? "" : m ? "Newest tools from " + when(m.updated) + (hub.plan ? " · study numbers " + ago(hub.plan.at) : "") + "." : "";
     $("setup").innerHTML = c && c.token ? "" : `<div class="card">
       <b>Set up this device</b>
       <p class="small muted">Use the same key as in the tools' Progress &amp; Data tab. It needs access to <code>${esc(SYNC_REPO.split("/")[1])}</code> and <code>${esc(hub.repo.split("/")[1])}</code>.</p>
@@ -90,24 +164,62 @@
       <label for="dev">Name of this device</label><input type="text" id="dev" placeholder="Tablet" autocomplete="off">
       <div class="row"><button class="main" id="connect">Connect</button><span id="cmsg" class="small bad"></span></div></div>`;
     if ($("connect")) $("connect").onclick = connect;
+    // top summary: today, this week, all time
+    const wk = new Date(); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7)); const wkKey = dayKey(wk);
+    let tday = 0, tweek = 0, tall = 0, ndays = 0; Object.keys(S.min).forEach(d => { const s = Object.values(S.min[d]).reduce((a, b) => a + b, 0); tall += s; if (s >= 1) ndays++; if (d === now) tday += s; if (d >= wkKey && d <= now) tweek += s; });
+    $("summary").innerHTML = hub.plan && tall ? `<div class="sum"><div><b>${hm(tday)}</b><span>today</span></div><div><b>${hm(tweek)}</b><span>this week</span></div><div><b>${hm(tall)}</b><span>in total · ${ndays} study days</span></div></div>` : "";
     $("tools").innerHTML = ids.length ? ids.map(id => {
-      const t = (m && m.tools[id]) || {}, l = hub.local[id], b = busy[id];
-      const name = t.name || (l && l.name) || id.toUpperCase();
-      let st;
+      const t = (m && m.tools[id]) || {}, l = hub.local[id], b = busy[id], s = S.tools[id] || {};
+      const name = t.name || (l && l.name) || id.toUpperCase(), [ex, soon] = examLine(s.exam || EXAMS[id], id);
+      let st = "";
       if (b) st = `<span class="warn">Downloading ${mb(b[0])}${b[1] ? " of " + mb(b[1]) : ""}</span><div class="bar"><i style="width:${b[1] ? Math.min(100, b[0] / b[1] * 100) : 5}%"></i></div>`;
       else if (!l) st = `<span class="bad">Not on this device yet</span>`;
-      else if (t.sha256 && t.sha256 !== l.sha256) st = `<span class="warn">New version from ${when(t.built)}</span> <span class="muted">(this device: ${l.built ? when(l.built) : "older copy"})</span>`;
-      else st = `<span class="ok">Up to date</span> <span class="muted">· ${when(l.built)} · ${mb(l.size)}</span>`;
+      else if (t.sha256 && t.sha256 !== l.sha256) st = `<span class="warn">New version from ${when(t.built)}</span>`;
       const upd = t.sha256 && (!l || t.sha256 !== l.sha256) && !b;
-      return `<div class="card tool"><div class="info"><b>${esc(name)}</b><div class="st">${st}</div></div>
-        ${upd ? `<button data-get="${esc(id)}">${l ? "Update" : "Download"}</button>` : ""}
-        <button class="main" data-open="${esc(id)}" ${l ? "" : "disabled"}>Open</button></div>`;
+      const pct = s.pct != null ? s.pct : null;
+      const nums = [pct != null ? `<b>${pct.toFixed(pct < 10 ? 1 : 0)} %</b> worked through` : "", s.pts && s.pts[1] ? `${s.pts[0].toLocaleString()} / ${s.pts[1].toLocaleString()} pts` : "", s.ready != null ? `readiness ≈ ${s.ready} % <span class="muted">(estimate)</span>` : ""].filter(Boolean).join(" · ");
+      const last = s.last ? (s.last === now ? "Studied today" : "Last studied " + (Math.round((dateOf(now) - dateOf(s.last)) / 86400000) === 1 ? "yesterday" : Math.round((dateOf(now) - dateOf(s.last)) / 86400000) + " days ago")) : "";
+      return `<div class="card tool" style="--c:${COLORS[id] || "var(--accent)"}"><div class="head"><b>${esc(name)}</b><span class="exam${soon ? " soon" : ""}">${esc(ex)}</span></div>
+        ${pct != null ? `<div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div>` : ""}
+        ${nums ? `<div class="meta">${nums}</div>` : `<div class="meta muted">No study numbers yet: open this tool once and let it sync.</div>`}
+        ${last || s.sec ? `<div class="meta muted">${esc(last)}${last && s.sec ? " · " : ""}${s.sec ? esc(s.sec) : ""}</div>` : ""}
+        ${st ? `<div class="st">${st}</div>` : ""}
+        <div class="row">${upd ? `<button data-get="${esc(id)}">${l ? "Update · " + mb(updateSize(t, l)) : "Download · " + mb(t.size || 0)}</button>` : ""}
+        <button class="main" data-open="${esc(id)}" ${l ? "" : "disabled"}>Continue ▸</button></div></div>`;
     }).join("") : (c && c.token ? `<div class="card muted">No tools listed yet. Press Check for updates.</div>` : "");
-    $("tools").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { location.href = "tool/" + b.dataset.open + ".html"; });
+    $("tools").querySelectorAll("[data-open]").forEach(b => b.onclick = () => { location.href = "tool/" + b.dataset.open + ".html#continue"; });
     $("tools").querySelectorAll("[data-get]").forEach(b => b.onclick = () => download(b.dataset.get).then(render));
+    renderJournal(S, now, m);
     $("auto").checked = hub.auto; $("repo").value = hub.repo;
     $("msg").textContent = lastError || (checking ? "Checking..." : navigator.onLine ? "" : "Offline: the saved tools still open.");
     $("msg").className = "small " + (lastError ? "bad" : "muted");
+  }
+
+  function renderJournal(S, now, m) {
+    const box = $("cal"), days = Object.keys(S.min).concat(Object.keys(S.pct)).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)).sort();
+    $("journal").style.display = hub.plan ? "" : "none"; if (!hub.plan) return;
+    const first = days[0] || now; if (!calMonth) calMonth = now.slice(0, 7);
+    const [y, mo] = calMonth.split("-").map(Number), start = new Date(y, mo - 1, 1), nDays = new Date(y, mo, 0).getDate(), lead = (start.getDay() + 6) % 7;
+    const name = id => (m && m.tools[id] && m.tools[id].name) || (hub.local[id] && hub.local[id].name) || id.toUpperCase();
+    const total = d => Object.values(S.min[d] || {}).reduce((a, b) => a + b, 0);
+    const studied = d => total(d) >= 1 || Object.values(S.pct[d] || {}).some(p => p > 0.01);
+    let cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(w => `<div class="wd">${w}</div>`).join("") + `<div class="d out"></div>`.repeat(lead), monthMin = 0, monthDays = 0;
+    for (let i = 1; i <= nDays; i++) {
+      const k = calMonth + "-" + String(i).padStart(2, "0"), tm = total(k), on = studied(k), ids = Object.keys(Object.assign({}, S.min[k], S.pct[k])).filter(id => (S.min[k] && S.min[k][id] >= 1) || (S.pct[k] && S.pct[k][id] > 0.01));
+      if (on) { monthMin += tm; monthDays++; }
+      const fut = k > now, missed = !fut && k < now && k >= first && !on;
+      cells += `<button class="d${fut ? " fut" : ""}${k === now ? " today" : ""}${calSel === k ? " sel" : ""}" data-day="${k}" ${fut ? "disabled" : ""} aria-label="${k}"><span class="n">${i}</span>${missed ? `<span class="x" title="no study">×</span>` : on ? `<span class="m">${tm >= 1 ? hm(tm) : "·"}</span><span class="dots">${ids.map(id => `<i style="background:${COLORS[id] || "var(--accent)"}"></i>`).join("")}</span>` : "<span></span>"}</button>`;
+    }
+    let det = "";
+    if (calSel && calSel.startsWith(calMonth)) {
+      const ids = Object.keys(Object.assign({}, S.min[calSel], S.pct[calSel])), d = dateOf(calSel);
+      det = `<div class="day"><b>${d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</b>${ids.length ? `<table>${ids.map(id => `<tr><td><span class="dot" style="background:${COLORS[id] || "var(--accent)"}"></span>${esc(name(id))}</td><td class="num">${S.min[calSel] && S.min[calSel][id] >= 1 ? hm(S.min[calSel][id]) : "–"}</td><td class="num">${S.pct[calSel] && S.pct[calSel][id] > 0.01 ? "+" + S.pct[calSel][id].toFixed(1) + " % of the tool" : ""}</td></tr>`).join("")}</table>` : `<p class="muted">No study recorded on this day.</p>`}</div>`;
+    }
+    const pm = new Date(y, mo - 2, 1), nm = new Date(y, mo, 1), canNext = dayKey(nm).slice(0, 7) <= now.slice(0, 7);
+    box.innerHTML = `<div class="cal-head"><button data-cal="${dayKey(pm).slice(0, 7)}" ${dayKey(pm).slice(0, 7) < first.slice(0, 7) ? "disabled" : ""}>‹</button><b>${MO[mo - 1]} ${y}</b><span class="muted small">${monthDays} days · ${hm(monthMin)}</span><button data-cal="${dayKey(nm).slice(0, 7)}" ${canNext ? "" : "disabled"}>›</button></div>
+      <div class="cal">${cells}</div>${det}<p class="tiny muted">× = a day without study since your first tracked day. Progress (+ %) is the share of the tool's estimated material worked through that day. Times are tracked while a tool is open and used.</p>`;
+    box.querySelectorAll("[data-cal]").forEach(b => b.onclick = () => { calMonth = b.dataset.cal; render(); });
+    box.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { calSel = calSel === b.dataset.day ? null : b.dataset.day; render(); });
   }
 
   async function connect() {
@@ -125,7 +237,7 @@
       const m = await (await gh(`/repos/${hub.repo}/contents/manifest.json`, true)).json();
       if (!m || !m.tools) throw new Error("The tools repository has no list of tools yet.");
       hub.manifest = m; saveHub();
-      await reconcile(m);
+      await reconcile(m); await loadPlan();
       checking = false; render();
       if (hub.auto) for (const id of Object.keys(m.tools)) { const l = hub.local[id]; if (!l || l.sha256 !== m.tools[id].sha256) await download(id); }
     } catch (e) { lastError = navigator.onLine ? e.message : ""; }
