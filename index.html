@@ -119,7 +119,7 @@
   }
   function openTool(id) {
     const android = /Android/i.test(navigator.userAgent), href = appLink(id, android);
-    if (!android && matchMedia("(display-mode: standalone)").matches) { if (window.open(href, "_blank")) return; }
+    if (!android) { if (window.open(href, "_blank")) return; }   // PC: always a new tab, the Hub stays open (Oguz 2026-12-30)
     location.href = href;
   }
 
